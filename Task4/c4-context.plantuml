@@ -1,0 +1,35 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Контекстная диаграмма: Передача ставок в кол-центр
+
+' --- Actors ---
+Person(bo_dep, "Сотрудник бэк-офиса депозитов", "Редактирует ставки")
+Person(bo_cred, "Сотрудник бэк-офиса кредитов", "Может использовать те же ставки")
+Person(cc_operator, "Оператор внутреннего кол-центра", "Отвечает клиентам по телефону")
+Person(pcc_operator, "Оператор партнёрского КЦ", "Использует файл со ставками")
+
+' --- Systems ---
+System(rates_db, "Хранилище ставок (MS SQL)", "Централизованно хранит ставки депозитов")
+System(integration, "Интеграционный слой", "Распространяет ставки во все системы, формирует выгрузку в КЦ")
+System(ccs, "Внутренняя система кол-центра", "Показывает ставки операторам по REST / БД")
+System_Ext(pcc_system, "Система партнёрского кол-центра", "Получает файл со ставками")
+System_Ext(abs, "АБС", "Основная система банка, либо откуда загружаются ставки, либо куда идут заявки")
+System_Ext(sms, "СМС-шлюз", "Доставка уведомлений при подтверждении депозитов (в будущем)")
+
+' --- Relations ---
+Rel(bo_dep, rates_db, "Ввод / корректировка ставок", "SQL / UI TBD")
+Rel(bo_cred, rates_db, "Просмотр / корректировка ставок", "SQL")
+
+Rel(integration, rates_db, "Чтение / кеширование ставок", "JDBC / SQL")
+Rel(integration, ccs, "Передача ставок (внутренний API)", "REST / JSON (POST)")
+Rel(integration, pcc_system, "Экспорт ставок (раз в сутки)", "CSV / XLSX (PGP)")
+Rel(cc_operator, ccs, "Просмотр ставок", "Web UI")
+Rel(pcc_operator, pcc_system, "Использует файл ставки.csv", "Вручную / Excel")
+
+Rel(abs, integration, "Потенциальная синхронизация ставок", "PL/SQL job или API")
+Rel(ccs, sms, "Может отправлять SMS (необязательно)", "REST/SMPP")
+
+SHOW_LEGEND()
+
+@enduml

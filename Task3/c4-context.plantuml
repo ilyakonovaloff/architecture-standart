@@ -1,0 +1,48 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Контекстная диаграмма MVP "Открытие депозитов онлайн"
+
+' Акторы
+Person(client_new, "Новый клиент", "Подаёт заявку через сайт")
+Person(client_existing, "Существующий клиент", "Подаёт заявку через интернет-банк")
+Person(branch_employee, "Сотрудник отделения", "Проводит идентификацию")
+Person(callcenter_operator, "Оператор кол-центра", "Обрабатывает заявки с сайта")
+Person(bo_deposit, "Бэк-офис депозитов", "Согласовывает ставки по депозитам")
+Person(bo_credit, "Бэк-офис кредитов", "Работает со ставками для кредитов")
+Person(partner_callcenter, "Партнёрский кол-центр", "Нет прямой интеграции с АБС")
+
+' Системы
+System(website, "Сайт банка", "Отображает продукты и принимает заявки от новых клиентов")
+System(ibank, "Интернет-банк", "Доступен существующим клиентам, показывает персонализированные ставки")
+System(callcenter_sys, "Система кол-центра", "Принимает заявки с сайта")
+System(partner_cc_sys, "Система партнёрского кол-центра", "Работает с отдельными заявками, без АБС")
+System_Ext(sms_gateway, "СМС-шлюз", "Отправка СМС через телеком-операторов")
+System_Ext(telco, "Телеком-оператор", "Доставка СМС клиентам")
+System(abs, "АБС", "Хранит счета, проводит учёт операций, согласует ставки")
+SystemDb(rates_db, "Централизованное хранилище ставок", "MS SQL / Oracle, доступно бэк-офисам")
+System(int_layer, "Интеграционный слой", "Обеспечивает кэширование ставок, интеграцию каналов с АБС")
+
+' Интеграции
+Rel(client_new, website, "Просмотр ставок / подача заявки", "HTTPS/TLS 1.2+")
+Rel(client_existing, ibank, "Просмотр ставок / подача заявки", "HTTPS/TLS 1.2+ / СМС-подтверждение")
+Rel(website, callcenter_sys, "Передача заявки (ФИО, телефон)", "HTTPS/TLS 1.2+")
+Rel(ibank, int_layer, "Запрос ставок / передача заявки", "HTTPS/TLS 1.2+")
+Rel(int_layer, abs, "Асинхронная передача заявок / загрузка ставок", "JDBC/Oracle / MQ/Kafka (в будущем)")
+Rel(int_layer, rates_db, "Чтение/запись ставок", "MS SQL / Oracle")
+Rel(bo_deposit, rates_db, "Редактирование ставок", "SQL")
+Rel(bo_credit, rates_db, "Редактирование ставок", "SQL")
+Rel(branch_employee, abs, "Идентификация клиента / ввод данных", "Внутренняя сеть")
+Rel(callcenter_sys, callcenter_operator, "Просмотр и обработка заявок", "Внутренняя сеть")
+Rel(callcenter_sys, sms_gateway, "Отправка СМС клиенту", "SOAP/REST")
+Rel(ibank, sms_gateway, "Отправка СМС для подтверждения операций", "SOAP/REST")
+Rel(sms_gateway, telco, "Передача СМС", "SMPP")
+Rel(telco, client_new, "Доставка СМС", "")
+Rel(telco, client_existing, "Доставка СМС", "")
+Rel(website, sms_gateway, "Маркетинговые уведомления", "SOAP/REST")
+Rel(partner_callcenter, partner_cc_sys, "Работа с заявками", "Внутренняя сеть")
+Rel(partner_cc_sys, sms_gateway, "Отправка СМС", "SOAP/REST")
+
+SHOW_LEGEND()
+
+@enduml

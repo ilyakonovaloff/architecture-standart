@@ -1,0 +1,36 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Компонентная диаграмма: Передача ставок
+
+' Бизнес-ограниченные системы
+System_Boundary(IntLayer, "Интеграционный слой") {
+    Component(RateAPI, "Rate API", "Spring Boot REST", "Получение ставок по REST, доступ для кол-центра")
+    Component(Cache, "RateCache", "In-memory Cache или Redis", "Быстрый кэш ставок, обновляется из БД MS SQL")
+    Component(CsvExporter, "CSV Exporter", "Console/Batch Component", "Формирует CSV/XLSX файлы для партнёрского КЦ, подписывает/PGP")
+}
+
+System_Boundary(CallCenter, "Система кол-центра (внутр.)") {
+    Component(CCApiAdapter, "CallCenter Adapter", "Java Service", "Дёргает Rate API и пишет в локальную БД PostgreSQL")
+    Component(CCDatabase, "PostgreSQL", "DB", "Хранит ставки для операторов")
+    Component(CCWebUI, "React UI", "Фронтенд", "Показывает операторам ставки")
+}
+
+System_Ext(PartnerCC, "Партнёрская система кол-центра")
+System_Ext(RatesDB, "Централизованное хранилище ставок (MS SQL)")
+System_Ext(BO_UI, "Веб-интерфейс редактирования ставок")
+System_Ext(ABS, "АБС (Oracle)")
+
+' Связи
+Rel(BO_UI, RatesDB, "Update / Manage Stakes", "SQL")
+Rel(RatesDB, Cache, "Replicate or Scheduled Copy")
+Rel(Cache, RateAPI, "Read cached rates", "Java Call")
+
+Rel(RateAPI, CCApiAdapter, "REST: Get Rates", "JSON")
+Rel(CCApiAdapter, CCDatabase, "Write to rates table")
+
+Rel(CsvExporter, PartnerCC, "Send CSV/XLSX (PGP)", "File via Email/SFTP")
+
+Rel(ABS, RatesDB, "Load rates if needed", "SQL Job")
+
+@enduml
