@@ -1,0 +1,72 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_WITH_LEGEND()
+
+title Диаграмма контейнеров MVP "Открытие депозитов онлайн"
+
+' Пользователи
+Person_Ext(newClient, "Новый клиент", "Нет счёта в банке, хочет открыть депозит")
+Person_Ext(existingClient, "Существующий клиент", "Есть счёт в банке, использует интернет-банк")
+Person_Ext(branchEmployee, "Сотрудник отделения", "Верифицирует личность клиента")
+Person_Ext(callCenterOp, "Оператор кол-центра", "Обрабатывает заявки с сайта и звонки")
+Person_Ext(backOfficeDep, "Бэк-офис депозитов", "Редактирует ставки по депозитам")
+Person_Ext(backOfficeCred, "Бэк-офис кредитов", "Редактирует ставки по кредитам")
+
+' Интернет-банк
+System_Boundary(s1, "Интернет-банк (ИБ)") {
+    Container(ibWeb, "Веб-приложение ИБ", "ASP.NET MVC 4.5, .NET Framework 4.5", "Монолит, фронтенд и бэкенд в одном приложении, рендерит HTML, авторизация, отображение депозитов, подача заявок. Работает в основном ЦОД, есть резервный ЦОД.")
+    Container(ibDB, "База данных ИБ", "MS SQL Server", "Хранит данные пользователей, историю операций, кэшированные данные ставок (при доработке)")
+}
+
+' Интеграционный слой
+System_Boundary(s2, "Интеграционный слой банка") {
+    Container(apiGateway, "API Gateway", "Java/Spring Boot", "Маршрутизация запросов между ИБ, сайтом, АБС и внешними системами. Реализует аутентификацию, авторизацию, логирование.")
+    Container(rateCache, "Хранилище ставок", "MS SQL или Oracle", "Централизованное хранилище ставок по депозитам. Доступ для ИБ, сайта и бэк-офиса.")
+    Container(msgBroker, "Message Broker", "Kafka (планируется)", "Асинхронная передача событий: подтверждение заявок, уведомления.")
+}
+
+' АБС
+System_Boundary(s3, "АБС") {
+    Container(absCore, "Ядро АБС", "Delphi клиент, PL/SQL, Oracle DB", "Ведение счетов, расчёт ставок, открытие депозитов. Логика в хранимых процедурах. Масштабируется вертикально.")
+    Container(absDB, "База данных АБС", "Oracle Database", "Основное хранилище всех банковских данных.")
+}
+
+' Система кол-центра
+System_Boundary(s4, "Система кол-центра") {
+    Container(ccUI, "Веб-интерфейс кол-центра", "React.js", "UI для операторов кол-центра")
+    Container(ccBackend, "Бэкенд кол-центра", "Java Spring Boot", "Обработка заявок, интеграция с АБС и внешними API")
+    Container(ccDB, "База данных кол-центра", "PostgreSQL", "Хранение заявок и данных клиентов")
+}
+
+' Внешние системы
+System_Ext(partnerCC, "Партнёрский кол-центр", "Внешняя система, API недоступно")
+System_Ext(smsGateway, "СМС-шлюз", "Внутренний сервис банка, управляет отправкой/приёмом СМС")
+System_Ext(telecom, "Телеком-оператор", "Внешний оператор СМС")
+System_Boundary(s5, "Сайт банка") {
+    Container(bankSite, "Портал банка", "PHP, React.js", "Отображает депозиты для новых клиентов, принимает заявки")
+}
+
+' Взаимодействия
+Rel(newClient, bankSite, "Просмотр депозитов, подача заявки", "HTTPS/TLS")
+Rel(bankSite, apiGateway, "Передача заявок", "REST/JSON")
+Rel(existingClient, ibWeb, "Просмотр депозитов, подача заявки", "HTTPS/TLS")
+Rel(ibWeb, ibDB, "Чтение/запись данных", "TDS (SQL Server)")
+Rel(ibWeb, apiGateway, "Запросы ставок и создание заявки", "REST/JSON")
+Rel(apiGateway, rateCache, "Чтение ставок", "JDBC/SQL")
+Rel(apiGateway, absCore, "Создание депозита, расчёт ставки", "SOAP/HTTPS")
+Rel(apiGateway, msgBroker, "События по заявкам", "Kafka")
+Rel(absCore, absDB, "Чтение/запись данных", "PL/SQL")
+Rel(absCore, smsGateway, "Отправка СМС", "HTTPS/XML")
+Rel(smsGateway, telecom, "Передача СМС", "SMPP")
+Rel(telecom, newClient, "СМС уведомления")
+Rel(telecom, existingClient, "СМС уведомления")
+Rel(backOfficeDep, rateCache, "Редактирование ставок", "JDBC/SQL")
+Rel(backOfficeCred, rateCache, "Редактирование ставок", "JDBC/SQL")
+Rel(callCenterOp, ccUI, "Работа с заявками", "HTTPS")
+Rel(ccUI, ccBackend, "Запросы API", "REST/JSON")
+Rel(ccBackend, ccDB, "Чтение/запись данных", "JDBC/SQL")
+Rel(ccBackend, absCore, "Запрос данных по клиенту", "SOAP/HTTPS")
+Rel(branchEmployee, absCore, "Идентификация клиента", "Внутренний UI")
+Rel(partnerCC, ccBackend, "Передача данных по звонкам", "Внешний канал")
+
+@enduml
